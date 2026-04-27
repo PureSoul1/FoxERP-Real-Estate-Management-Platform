@@ -1,0 +1,3099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FoxERP — Real Estate Management</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+<style>
+/* ============================================================
+   CSS VARIABLES & RESET
+   ============================================================ */
+:root {
+  --primary: #1a56db;
+  --primary-dark: #1341b0;
+  --primary-light: #e8f0fe;
+  --accent: #f97316;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --bg: #f4f6fb;
+  --sidebar-bg: #0f172a;
+  --sidebar-text: #94a3b8;
+  --sidebar-active: #1a56db;
+  --card-bg: #ffffff;
+  --text-primary: #111827;
+  --text-secondary: #6b7280;
+  --border: #e5e7eb;
+  --shadow: 0 1px 4px rgba(0,0,0,0.08);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
+  --radius: 10px;
+  --sidebar-width: 240px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body {
+  font-family: 'Poppins', sans-serif;
+  background: var(--bg);
+  color: var(--text-primary);
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+/* ============================================================
+   AUTH SCREEN
+   ============================================================ */
+#auth-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+  padding: 24px;
+}
+.auth-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 40px;
+  width: 100%;
+  max-width: 420px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.auth-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.auth-logo img { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; }
+.auth-logo-text { font-size: 22px; font-weight: 700; color: var(--text-primary); }
+.auth-logo-text span { color: var(--primary); }
+.auth-subtitle { color: var(--text-secondary); margin-bottom: 32px; font-size: 13px; }
+.auth-tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 24px; }
+.auth-tab {
+  flex: 1;
+  padding: 10px;
+  text-align: center;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  transition: all 0.2s;
+}
+.auth-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.company-selector { margin-bottom: 20px; }
+.company-selector label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.company-selector select, .form-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  font-family: 'Poppins', sans-serif;
+  font-size: 14px;
+  color: var(--text-primary);
+  background: #fff;
+  transition: border-color 0.2s;
+  outline: none;
+}
+.form-input:focus, .company-selector select:focus { border-color: var(--primary); }
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-radius: var(--radius);
+  font-family: 'Poppins', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s;
+  text-decoration: none;
+}
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #b91c1c; }
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover { background: #15803d; }
+.btn-outline { background: transparent; color: var(--primary); border: 1.5px solid var(--primary); }
+.btn-outline:hover { background: var(--primary-light); }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-full { width: 100%; }
+.auth-error { background: #fef2f2; color: var(--danger); padding: 10px 14px; border-radius: var(--radius); margin-bottom: 16px; font-size: 13px; display: none; }
+
+/* ============================================================
+   APP LAYOUT
+   ============================================================ */
+#app { display: none; min-height: 100vh; }
+.app-container { display: flex; min-height: 100vh; }
+
+/* Sidebar */
+.sidebar {
+  width: var(--sidebar-width);
+  background: var(--sidebar-bg);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  left: 0; top: 0; bottom: 0;
+  z-index: 100;
+  transition: transform 0.3s;
+}
+.sidebar-logo {
+  padding: 20px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.sidebar-logo img { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; }
+.sidebar-logo-text { font-size: 16px; font-weight: 700; color: #fff; }
+.sidebar-logo-text span { color: #f97316; }
+.sidebar-nav { flex: 1; padding: 16px 0; overflow-y: auto; }
+.nav-section-label {
+  padding: 8px 16px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: rgba(148,163,184,0.5);
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+  color: var(--sidebar-text);
+  transition: all 0.2s;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 1px 8px;
+  border-radius: 8px;
+}
+.nav-item:hover { background: rgba(255,255,255,0.06); color: #e2e8f0; }
+.nav-item.active { background: var(--primary); color: #fff; }
+.nav-item svg { flex-shrink: 0; opacity: 0.8; }
+.nav-item.active svg { opacity: 1; }
+.sidebar-bottom { padding: 16px; border-top: 1px solid rgba(255,255,255,0.06); }
+.user-info { display: flex; align-items: center; gap: 10px; }
+.user-avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: var(--primary);
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 700; font-size: 14px; flex-shrink: 0;
+}
+.user-details { flex: 1; min-width: 0; }
+.user-name { font-size: 13px; font-weight: 600; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-role { font-size: 11px; color: var(--sidebar-text); }
+.logout-btn { background: none; border: none; cursor: pointer; color: #64748b; padding: 4px; border-radius: 6px; transition: color 0.2s; }
+.logout-btn:hover { color: #ef4444; }
+
+/* Main content */
+.main-content {
+  margin-left: var(--sidebar-width);
+  flex: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.topbar {
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+.topbar-left { display: flex; align-items: center; gap: 12px; }
+.menu-toggle {
+  display: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  padding: 4px;
+}
+.page-title { font-size: 18px; font-weight: 600; color: var(--text-primary); }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.demo-banner {
+  background: linear-gradient(90deg, #ff6f00, #f97316);
+  color: #fff;
+  text-align: center;
+  padding: 7px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  display: none;
+}
+.demo-banner.show { display: block; }
+.company-badge {
+  background: var(--primary-light);
+  color: var(--primary);
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.content-area { flex: 1; padding: 24px; }
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat-card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.stat-icon {
+  width: 48px; height: 48px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.stat-info .stat-value { font-size: 24px; font-weight: 700; color: var(--text-primary); }
+.stat-info .stat-label { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.stat-info .stat-change { font-size: 12px; font-weight: 500; margin-top: 4px; }
+.stat-change.up { color: var(--success); }
+.stat-change.down { color: var(--danger); }
+
+.dashboard-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+
+/* Cards */
+.card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.card-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.card-title { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.card-body { padding: 20px; }
+
+/* ============================================================
+   TABLES
+   ============================================================ */
+.table-container { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+  background: var(--bg);
+  white-space: nowrap;
+}
+tbody td { padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text-primary); }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: var(--bg); }
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge-success { background: #dcfce7; color: #15803d; }
+.badge-warning { background: #fef3c7; color: #d97706; }
+.badge-danger { background: #fee2e2; color: #dc2626; }
+.badge-info { background: #dbeafe; color: #1d4ed8; }
+.badge-gray { background: #f3f4f6; color: #4b5563; }
+.badge-purple { background: #ede9fe; color: #7c3aed; }
+
+/* ============================================================
+   PAGE SECTIONS
+   ============================================================ */
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.page-header h2 { font-size: 20px; font-weight: 600; }
+
+/* Filters bar */
+.filters-bar {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow);
+}
+.filter-input {
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  font-family: 'Poppins', sans-serif;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+  min-width: 160px;
+}
+.filter-input:focus { border-color: var(--primary); }
+.search-input {
+  padding: 8px 12px 8px 34px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  font-family: 'Poppins', sans-serif;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+  position: relative;
+}
+.search-wrapper { position: relative; }
+.search-wrapper svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); pointer-events: none; }
+.search-wrapper input { padding-left: 32px; min-width: 200px; }
+.search-wrapper input:focus { border-color: var(--primary); }
+
+/* Modals */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 1000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-overlay.show { display: flex; }
+.modal {
+  background: var(--card-bg);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.modal-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky; top: 0;
+  background: var(--card-bg);
+  z-index: 1;
+}
+.modal-header h3 { font-size: 16px; font-weight: 600; }
+.modal-close { background: none; border: none; cursor: pointer; color: var(--text-secondary); padding: 4px; border-radius: 6px; transition: color 0.2s; }
+.modal-close:hover { color: var(--danger); }
+.modal-body { padding: 24px; }
+.modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  font-family: 'Poppins', sans-serif;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: #fff;
+  transition: border-color 0.2s;
+  outline: none;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--primary); }
+.form-group textarea { resize: vertical; min-height: 80px; }
+
+/* ============================================================
+   AI ASSISTANT
+   ============================================================ */
+.ai-panel {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.ai-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ai-avatar {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--primary), #7c3aed);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff;
+}
+.ai-messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; min-height: 200px; max-height: 400px; }
+.ai-msg {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ai-msg.bot { background: var(--primary-light); color: var(--text-primary); align-self: flex-start; border-bottom-left-radius: 4px; }
+.ai-msg.user { background: var(--primary); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+.ai-msg.loading { background: var(--bg); color: var(--text-secondary); font-style: italic; }
+.ai-input-area { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+.ai-input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  font-family: 'Poppins', sans-serif;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.ai-input:focus { border-color: var(--primary); }
+.ai-suggestions { padding: 0 16px 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-suggestion {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.ai-suggestion:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
+
+/* ============================================================
+   CHARTS (Pure CSS)
+   ============================================================ */
+.bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 120px; padding: 8px 0; }
+.bar-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.bar { width: 100%; background: var(--primary); border-radius: 4px 4px 0 0; min-height: 4px; transition: height 0.5s; }
+.bar-label { font-size: 10px; color: var(--text-secondary); }
+.bar-value { font-size: 10px; font-weight: 600; color: var(--primary); }
+
+.donut-wrap { display: flex; align-items: center; gap: 16px; }
+.donut { position: relative; width: 90px; height: 90px; }
+.donut svg { transform: rotate(-90deg); }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.donut-center .pct { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+.donut-center .pct-label { font-size: 10px; color: var(--text-secondary); }
+.donut-legend { display: flex; flex-direction: column; gap: 8px; }
+.legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+/* ============================================================
+   EMPTY STATE
+   ============================================================ */
+.empty-state { text-align: center; padding: 40px 20px; color: var(--text-secondary); }
+.empty-state svg { margin: 0 auto 12px; opacity: 0.3; }
+.empty-state p { font-size: 14px; }
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+#toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  background: var(--text-primary);
+  color: #fff;
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: slideIn 0.3s ease;
+  max-width: 300px;
+}
+.toast.success { background: var(--success); }
+.toast.error { background: var(--danger); }
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* ============================================================
+   LOADING
+   ============================================================ */
+.spinner {
+  width: 20px; height: 20px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.page-loader { display: flex; align-items: center; justify-content: center; padding: 40px; }
+.page-loader .spinner { border-color: var(--border); border-top-color: var(--primary); width: 32px; height: 32px; }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 768px) {
+  .sidebar {
+    transform: translateX(-100%);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 99;
+    display: none;
+  }
+  .sidebar-overlay.show { display: block; }
+  .main-content { margin-left: 0; }
+  .menu-toggle { display: flex; }
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .form-row { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .content-area { padding: 16px; }
+}
+@media (max-width: 480px) {
+  .stats-grid { grid-template-columns: 1fr; }
+  .page-header { flex-direction: column; align-items: flex-start; }
+}
+
+/* Page visibility */
+.page { display: none; }
+.page.active { display: block; }
+
+/* Admin-only elements */
+.admin-only { display: none; }
+.role-admin .admin-only { display: flex; }
+.role-admin .admin-only-block { display: block; }
+
+/* Action buttons */
+.action-btns { display: flex; gap: 6px; }
+
+/* Progress bar */
+.progress-bar { background: var(--border); border-radius: 4px; height: 6px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 4px; background: var(--primary); transition: width 0.3s; }
+
+/* Tabs */
+.tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 20px; overflow-x: auto; }
+.tab-btn { padding: 10px 16px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -2px; white-space: nowrap; transition: all 0.2s; }
+.tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+</style>
+</head>
+<body>
+
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<!-- Sidebar Overlay (mobile) -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- ============================================================
+     AUTH SCREEN
+     ============================================================ -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <img src="data:image/png;base64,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" alt="Agentic Fox Labs" id="auth-logo-img">
+      <div class="auth-logo-text">Fox<span>ERP</span></div>
+    </div>
+    <p class="auth-subtitle">Real Estate Management Platform by Agentic Fox Labs</p>
+
+    <div class="company-selector">
+      <label>Select Company</label>
+      <select id="companySelect">
+        <option value="">-- Choose your company --</option>
+        <option value="companyA">Sunrise Realty</option>
+        <option value="companyB">Urban Homes Ltd</option>
+        <option value="demo">Demo Account</option>
+      </select>
+    </div>
+
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="loginTab">Sign In</div>
+      <div class="auth-tab" id="registerTab">Register</div>
+    </div>
+
+    <div id="authError" class="auth-error"></div>
+
+    <div id="loginForm">
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" class="form-input" id="loginEmail" placeholder="you@company.com">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" class="form-input" id="loginPassword" placeholder="••••••••">
+      </div>
+      <button class="btn btn-primary btn-full" id="loginBtn">Sign In</button>
+    </div>
+
+    <div id="registerForm" style="display:none">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" class="form-input" id="regName" placeholder="John Smith">
+        </div>
+        <div class="form-group">
+          <label>Role</label>
+          <select class="form-input" id="regRole">
+            <option value="agent">Sales Agent</option>
+            <option value="manager">Manager</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" class="form-input" id="regEmail" placeholder="you@company.com">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" class="form-input" id="regPassword" placeholder="Min. 8 characters">
+      </div>
+      <button class="btn btn-primary btn-full" id="registerBtn">Create Account</button>
+    </div>
+
+    <div style="margin-top:20px;text-align:center">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+        <div style="flex:1;height:1px;background:var(--border)"></div>
+        <span style="font-size:12px;color:var(--text-secondary)">or</span>
+        <div style="flex:1;height:1px;background:var(--border)"></div>
+      </div>
+      <button class="btn btn-full" id="demoBtn" onclick="enterDemoMode()" style="background:#fff3e0;color:#e65100;border:1.5px solid #ffb74d;font-weight:600;gap:8px">
+        🦊 Try Demo — No Login Required
+      </button>
+      <p style="margin-top:8px;font-size:11px;color:var(--text-secondary)">Sample data • No Firebase needed • Full feature preview</p>
+    </div>
+    <p style="margin-top:16px;text-align:center;font-size:12px;color:var(--text-secondary)">
+      Powered by <strong>Agentic Fox Labs</strong> 🦊
+    </p>
+  </div>
+</div>
+
+<!-- ============================================================
+     MAIN APP
+     ============================================================ -->
+<div id="app">
+  <div class="app-container">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <img src="data:image/png;base64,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" alt="FoxERP" id="sidebar-logo-img" style="width:36px;height:36px;border-radius:8px;object-fit:cover;">
+        <div class="sidebar-logo-text">Fox<span>ERP</span></div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Overview</div>
+        <div class="nav-item active" data-page="dashboard">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          Dashboard
+        </div>
+
+        <div class="nav-section-label">Core</div>
+        <div class="nav-item" data-page="properties">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Properties
+        </div>
+        <div class="nav-item" data-page="leads">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Leads & CRM
+        </div>
+        <div class="nav-item" data-page="customers">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Customers
+        </div>
+
+        <div class="nav-section-label">Operations</div>
+        <div class="nav-item" data-page="sitevisits">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Site Visits
+        </div>
+        <div class="nav-item" data-page="bookings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Bookings
+        </div>
+        <div class="nav-item" data-page="payments">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+          Payments
+        </div>
+        <div class="nav-item admin-only" data-page="commissions">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          Commissions
+        </div>
+
+        <div class="nav-section-label">Analytics</div>
+        <div class="nav-item" data-page="reports">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          Reports
+        </div>
+        <div class="nav-item" data-page="ai">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4l2 2"/><circle cx="18" cy="6" r="3" fill="currentColor"/></svg>
+          AI Assistant
+        </div>
+
+        <div class="nav-section-label admin-only-block" style="display:none">Admin</div>
+        <div class="nav-item admin-only" data-page="users">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Manage Users
+        </div>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="user-info">
+          <div class="user-avatar" id="userAvatar">U</div>
+          <div class="user-details">
+            <div class="user-name" id="userName">Loading...</div>
+            <div class="user-role" id="userRole">—</div>
+          </div>
+          <button class="logout-btn" id="logoutBtn" title="Logout">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <div class="main-content">
+      <!-- Demo Banner -->
+      <div class="demo-banner" id="demoBanner">
+        🦊 DEMO MODE — Sample data only. <a href="#" onclick="exitDemo()" style="color:#fff;text-decoration:underline;margin-left:6px">Exit Demo</a>
+      </div>
+
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h1 class="page-title" id="pageTitle">Dashboard</h1>
+        </div>
+        <div class="topbar-right">
+          <div class="company-badge" id="companyBadge">—</div>
+        </div>
+      </header>
+
+      <!-- Content -->
+      <div class="content-area">
+
+        <!-- ===== DASHBOARD PAGE ===== -->
+        <div class="page active" id="page-dashboard">
+          <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#dbeafe">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              </div>
+              <div class="stat-info">
+                <div class="stat-value" id="stat-properties">—</div>
+                <div class="stat-label">Total Properties</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#fef3c7">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+              </div>
+              <div class="stat-info">
+                <div class="stat-value" id="stat-leads">—</div>
+                <div class="stat-label">Active Leads</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#dcfce7">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              </div>
+              <div class="stat-info">
+                <div class="stat-value" id="stat-bookings">—</div>
+                <div class="stat-label">Total Bookings</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#ede9fe">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              </div>
+              <div class="stat-info">
+                <div class="stat-value" id="stat-revenue">—</div>
+                <div class="stat-label">Total Revenue</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashboard-grid">
+            <div>
+              <div class="card" style="margin-bottom:16px">
+                <div class="card-header">
+                  <div class="card-title">Recent Leads</div>
+                  <button class="btn btn-outline btn-sm" onclick="navigateTo('leads')">View All</button>
+                </div>
+                <div class="card-body" style="padding:0">
+                  <div class="table-container">
+                    <table>
+                      <thead><tr><th>Name</th><th>Property Interest</th><th>Stage</th><th>Agent</th></tr></thead>
+                      <tbody id="dashLeadsTable"><tr><td colspan="4"><div class="page-loader"><div class="spinner"></div></div></td></tr></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title">Sales Overview (Monthly)</div>
+                </div>
+                <div class="card-body">
+                  <div class="bar-chart" id="salesChart">
+                    <!-- Rendered by JS -->
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <div class="card">
+                <div class="card-header"><div class="card-title">Property Status</div></div>
+                <div class="card-body">
+                  <div class="donut-wrap" id="donutChart">
+                    <div class="donut">
+                      <svg width="90" height="90" viewBox="0 0 90 90">
+                        <circle cx="45" cy="45" r="35" fill="none" stroke="#e5e7eb" stroke-width="12"/>
+                        <circle id="donutAvailable" cx="45" cy="45" r="35" fill="none" stroke="#1a56db" stroke-width="12" stroke-dasharray="0 220" stroke-linecap="round"/>
+                        <circle id="donutSold" cx="45" cy="45" r="35" fill="none" stroke="#16a34a" stroke-width="12" stroke-dasharray="0 220" stroke-dashoffset="-10" stroke-linecap="round"/>
+                      </svg>
+                      <div class="donut-center">
+                        <div class="pct" id="donutPct">0%</div>
+                        <div class="pct-label">Sold</div>
+                      </div>
+                    </div>
+                    <div class="donut-legend">
+                      <div class="legend-item"><div class="legend-dot" style="background:#1a56db"></div><span id="legend-available">Available: 0</span></div>
+                      <div class="legend-item"><div class="legend-dot" style="background:#16a34a"></div><span id="legend-sold">Sold: 0</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header"><div class="card-title">Upcoming Visits</div></div>
+                <div class="card-body" style="padding:0">
+                  <div id="upcomingVisits" style="padding:16px;font-size:13px;color:var(--text-secondary)">Loading...</div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header"><div class="card-title">Quick Actions</div></div>
+                <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
+                  <button class="btn btn-primary btn-sm" onclick="openModal('propertyModal')">+ Add Property</button>
+                  <button class="btn btn-outline btn-sm" onclick="openModal('leadModal')">+ Add Lead</button>
+                  <button class="btn btn-outline btn-sm" onclick="openModal('visitModal')">+ Schedule Visit</button>
+                  <button class="btn btn-outline btn-sm" onclick="openModal('bookingModal')">+ New Booking</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== PROPERTIES PAGE ===== -->
+        <div class="page" id="page-properties">
+          <div class="page-header">
+            <h2>Properties</h2>
+            <button class="btn btn-primary" onclick="openModal('propertyModal')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Add Property
+            </button>
+          </div>
+          <div class="filters-bar">
+            <div class="search-wrapper">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" placeholder="Search properties..." class="filter-input" id="propSearch" style="padding-left:32px">
+            </div>
+            <select class="filter-input" id="propTypeFilter">
+              <option value="">All Types</option>
+              <option>Flat</option><option>Plot</option><option>Villa</option><option>Commercial</option>
+            </select>
+            <select class="filter-input" id="propStatusFilter">
+              <option value="">All Status</option>
+              <option>Available</option><option>Sold</option>
+            </select>
+          </div>
+          <div class="card">
+            <div class="table-container">
+              <table>
+                <thead><tr><th>Project</th><th>Location</th><th>Type</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="propertiesTable"><tr><td colspan="6"><div class="page-loader"><div class="spinner"></div></div></td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== LEADS PAGE ===== -->
+        <div class="page" id="page-leads">
+          <div class="page-header">
+            <h2>Leads & CRM</h2>
+            <button class="btn btn-primary" onclick="openModal('leadModal')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Add Lead
+            </button>
+          </div>
+
+          <div class="tabs">
+            <div class="tab-btn active" data-stage="">All</div>
+            <div class="tab-btn" data-stage="New">New</div>
+            <div class="tab-btn" data-stage="Contacted">Contacted</div>
+            <div class="tab-btn" data-stage="Interested">Interested</div>
+            <div class="tab-btn" data-stage="Closed">Closed</div>
+          </div>
+
+          <div class="filters-bar">
+            <div class="search-wrapper">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" placeholder="Search leads..." class="filter-input" id="leadSearch" style="padding-left:32px">
+            </div>
+          </div>
+          <div class="card">
+            <div class="table-container">
+              <table>
+                <thead><tr><th>Name</th><th>Phone</th><th>Interest</th><th>Stage</th><th>Agent</th><th>Date</th><th>Actions</th></tr></thead>
+                <tbody id="leadsTable"><tr><td colspan="7"><div class="page-loader"><div class="spinner"></div></div></td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== CUSTOMERS PAGE ===== -->
+        <div class="page" id="page-customers">
+          <div class="page-header">
+            <h2>Customers</h2>
+            <button class="btn btn-primary" onclick="openModal('customerModal')">+ Add Customer</button>
+          </div>
+          <div class="card">
+            <div class="table-container">
+              <table>
+                <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Property</th><th>Total Paid</th><th>Actions</th></tr></thead>
+                <tbody id="customersTable"><tr><td colspan="6"><div class="page-loader"><div class="spinner"></div></div></td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== SITE VISITS PAGE ===== -->
+        <div class="page" id="page-sitevisits">
+          <div class="page-header">
+            <h2>Site Visits</h2>
+            <button class="btn btn-primary" onclick="openModal('visitModal')">+ Schedule Visit</button>
+          </div>
+          <div class="filters-bar">
+            <select class="filter-input" id="visitStatusFilter">
+              <option value="">All Status</option>
+              <option>Scheduled</option><option>Completed</option><option>Cancelled</option>
+            </select>
+          </div>
+          <div class="card">
+            <div class="table-container">
+              <table>
+                <thead><tr><th>Lead</th><th>Property</th><th>Agent</th><th>Date & Time</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="visitsTable"><tr><td colspan="6"><div class="page-loader"><div class="spinner"></div></div></td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== BOOKINGS PAGE ===== -->
+        <div class="page" id="page-bookings">
+          <div class="page-header">
+            <h2>Bookings</h2>
+            <button class="btn btn-primary" onclick="openModal('bookingModal')">+ New Booking</button>
+          </div>
+          <div class="card">
+            <div class="table-container">
+              <table>
+                <thead><tr><th>Booking ID</th><th>Customer</th><th>Property</th><th>Amount</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+                <tbody id="bookingsTable"><tr><td colspan="7"><div class="page-loader"><div class="spinner"></div></div></td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== PAYMENTS PAGE ===== -->
+        <div class="page" id="page-payments">
+          <div class="page-header">
+            <h2>Payment Plans</h2>
+            <button class="btn btn-primary" onclick="openModal('paymentModal')">+ Add Payment</button>
+          </div>
+          <div class="card">
+            <div class="table-container">
+              <table>
+                <thead><tr><th>Customer</th><th>Milestone</th><th>Amount</th><th>Due Date</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="paymentsTable"><tr><td colspan="6"><div class="page-loader"><div class="spinner"></div></div></td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== COMMISSIONS PAGE ===== -->
+        <div class="page" id="page-commissions">
+          <div class="page-header">
+            <h2>Commission Tracking</h2>
+            <button class="btn btn-primary" onclick="openModal('commissionModal')">+ Add Commission</button>
+          </div>
+          <div class="card">
+            <div class="table-container">
+              <table>
+                <thead><tr><th>Agent</th><th>Property</th><th>Sale Value</th><th>Commission %</th><th>Commission Amt</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="commissionsTable"><tr><td colspan="7"><div class="page-loader"><div class="spinner"></div></div></td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== REPORTS PAGE ===== -->
+        <div class="page" id="page-reports">
+          <div class="page-header"><h2>Reports & Analytics</h2></div>
+          <div class="stats-grid" id="reportStats">
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#dbeafe"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+              <div class="stat-info"><div class="stat-value" id="rpt-conversion">—</div><div class="stat-label">Lead Conversion Rate</div></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#dcfce7"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+              <div class="stat-info"><div class="stat-value" id="rpt-revenue">—</div><div class="stat-label">Total Revenue Collected</div></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#fef3c7"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div>
+              <div class="stat-info"><div class="stat-value" id="rpt-agents">—</div><div class="stat-label">Active Agents</div></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#ede9fe"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+              <div class="stat-info"><div class="stat-value" id="rpt-visits">—</div><div class="stat-label">Site Visits Done</div></div>
+            </div>
+          </div>
+
+          <div class="dashboard-grid">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Lead Pipeline Report</div>
+                <button class="btn btn-outline btn-sm" onclick="exportCSV()">Export CSV</button>
+              </div>
+              <div class="card-body" style="padding:0">
+                <div class="table-container">
+                  <table>
+                    <thead><tr><th>Stage</th><th>Count</th><th>%</th></tr></thead>
+                    <tbody id="pipelineReport"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><div class="card-title">Payment Collection Status</div></div>
+              <div class="card-body" id="paymentReport" style="font-size:13px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== AI ASSISTANT PAGE ===== -->
+        <div class="page" id="page-ai">
+          <div class="page-header"><h2>AI Sales Assistant</h2></div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px" class="dashboard-grid">
+            <div class="ai-panel">
+              <div class="ai-header">
+                <div class="ai-avatar">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+                </div>
+                <div>
+                  <div style="font-weight:600;font-size:14px">FoxAI Assistant</div>
+                  <div style="font-size:11px;color:var(--text-secondary)">Powered by Claude · Secure & Private</div>
+                </div>
+              </div>
+              <div class="ai-messages" id="aiMessages">
+                <div class="ai-msg bot">Hi! I'm your AI real estate assistant. I can help you analyze your sales pipeline, generate follow-up messages, identify hot leads, and provide investment insights. What would you like to know?</div>
+              </div>
+              <div class="ai-suggestions">
+                <div class="ai-suggestion" onclick="askAI('Which properties are selling fastest?')">🏠 Fastest selling?</div>
+                <div class="ai-suggestion" onclick="askAI('Who are our top performing agents?')">👤 Top agents?</div>
+                <div class="ai-suggestion" onclick="askAI('What is our lead conversion rate?')">📊 Conversion rate?</div>
+                <div class="ai-suggestion" onclick="askAI('Identify hot leads that need follow-up')">🔥 Hot leads?</div>
+                <div class="ai-suggestion" onclick="askAI('Generate a WhatsApp follow-up message for an interested lead')">💬 Follow-up msg</div>
+                <div class="ai-suggestion" onclick="askAI('Which property type has highest demand?')">📈 Market demand?</div>
+              </div>
+              <div class="ai-input-area">
+                <input type="text" class="ai-input" id="aiInput" placeholder="Ask anything about your real estate business...">
+                <button class="btn btn-primary" id="aiSendBtn" onclick="sendAIMessage()">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <div class="card">
+                <div class="card-header"><div class="card-title">AI Usage Today</div></div>
+                <div class="card-body">
+                  <div style="margin-bottom:8px;font-size:13px;color:var(--text-secondary)">Queries used: <strong id="aiUsageCount">0</strong> / 20</div>
+                  <div class="progress-bar"><div class="progress-fill" id="aiUsageBar" style="width:0%"></div></div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-header"><div class="card-title">AI Safety</div></div>
+                <div class="card-body" style="font-size:12px;color:var(--text-secondary);line-height:1.8">
+                  ✅ No API keys in browser<br>
+                  ✅ Authenticated users only<br>
+                  ✅ Usage limits enforced<br>
+                  ✅ Only structured data sent<br>
+                  ✅ Via Firebase Cloud Function
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-header"><div class="card-title">Sample Insights</div></div>
+                <div class="card-body" style="font-size:12px;color:var(--text-secondary);line-height:1.8" id="aiInsights">
+                  Click a suggestion to get started.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== USERS PAGE ===== -->
+        <div class="page" id="page-users">
+          <div class="page-header"><h2>Manage Users</h2></div>
+          <div class="card">
+            <div class="table-container">
+              <table>
+                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Company</th><th>Joined</th><th>Actions</th></tr></thead>
+                <tbody id="usersTable"><tr><td colspan="6"><div class="page-loader"><div class="spinner"></div></div></td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /content-area -->
+    </div><!-- /main-content -->
+  </div>
+</div>
+
+<!-- ============================================================
+     MODALS
+     ============================================================ -->
+
+<!-- Property Modal -->
+<div class="modal-overlay" id="propertyModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="propertyModalTitle">Add Property</h3>
+      <button class="modal-close" onclick="closeModal('propertyModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="propId">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Project Name *</label>
+          <input type="text" id="propName" placeholder="e.g. Sunrise Heights">
+        </div>
+        <div class="form-group">
+          <label>Location *</label>
+          <input type="text" id="propLocation" placeholder="City, Area">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Type *</label>
+          <select id="propType">
+            <option>Flat</option><option>Plot</option><option>Villa</option><option>Commercial</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Price *</label>
+          <input type="number" id="propPrice" placeholder="e.g. 5000000">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Status</label>
+          <select id="propStatus"><option>Available</option><option>Sold</option></select>
+        </div>
+        <div class="form-group">
+          <label>Size (sq ft)</label>
+          <input type="number" id="propSize" placeholder="e.g. 1200">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="propDesc" placeholder="Brief property description..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Image URL (optional)</label>
+        <input type="url" id="propImage" placeholder="https://...">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('propertyModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProperty()">Save Property</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lead Modal -->
+<div class="modal-overlay" id="leadModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="leadModalTitle">Add Lead</h3>
+      <button class="modal-close" onclick="closeModal('leadModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="leadId">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Full Name *</label>
+          <input type="text" id="leadName" placeholder="e.g. Rahul Sharma">
+        </div>
+        <div class="form-group">
+          <label>Phone *</label>
+          <input type="tel" id="leadPhone" placeholder="+91 98765 43210">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="leadEmail" placeholder="rahul@email.com">
+        </div>
+        <div class="form-group">
+          <label>Property Interest</label>
+          <input type="text" id="leadInterest" placeholder="3BHK, Plot, etc.">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Stage</label>
+          <select id="leadStage">
+            <option>New</option><option>Contacted</option><option>Interested</option><option>Closed</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Assign Agent</label>
+          <select id="leadAgent"><option value="">Select agent</option></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Budget (₹)</label>
+        <input type="number" id="leadBudget" placeholder="e.g. 5000000">
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <textarea id="leadNotes" placeholder="Any additional notes..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('leadModal')">Cancel</button>
+      <button class="btn btn-success btn-sm" id="convertLeadBtn" onclick="convertToCustomer()" style="display:none">Convert to Customer</button>
+      <button class="btn btn-primary" onclick="saveLead()">Save Lead</button>
+    </div>
+  </div>
+</div>
+
+<!-- Customer Modal -->
+<div class="modal-overlay" id="customerModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add Customer</h3>
+      <button class="modal-close" onclick="closeModal('customerModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="custId">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Full Name *</label>
+          <input type="text" id="custName">
+        </div>
+        <div class="form-group">
+          <label>Phone *</label>
+          <input type="tel" id="custPhone">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="custEmail">
+        </div>
+        <div class="form-group">
+          <label>Property Purchased</label>
+          <select id="custProperty"><option value="">Select property</option></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Address</label>
+        <textarea id="custAddress" placeholder="Customer address..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('customerModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCustomer()">Save Customer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Site Visit Modal -->
+<div class="modal-overlay" id="visitModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="visitModalTitle">Schedule Site Visit</h3>
+      <button class="modal-close" onclick="closeModal('visitModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="visitId">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Lead Name *</label>
+          <select id="visitLead"><option value="">Select lead</option></select>
+        </div>
+        <div class="form-group">
+          <label>Property *</label>
+          <select id="visitProperty"><option value="">Select property</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Assign Agent</label>
+          <select id="visitAgent"><option value="">Select agent</option></select>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="visitStatus"><option>Scheduled</option><option>Completed</option><option>Cancelled</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Date *</label>
+          <input type="date" id="visitDate">
+        </div>
+        <div class="form-group">
+          <label>Time *</label>
+          <input type="time" id="visitTime">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <textarea id="visitNotes" placeholder="Visit notes..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('visitModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveVisit()">Save Visit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Booking Modal -->
+<div class="modal-overlay" id="bookingModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="bookingModalTitle">New Booking</h3>
+      <button class="modal-close" onclick="closeModal('bookingModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="bookingId">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Customer *</label>
+          <select id="bookingCustomer"><option value="">Select customer</option></select>
+        </div>
+        <div class="form-group">
+          <label>Property *</label>
+          <select id="bookingProperty"><option value="">Select property</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Booking Amount (₹) *</label>
+          <input type="number" id="bookingAmount">
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="bookingStatus">
+            <option>Pending</option><option>Confirmed</option><option>Cancelled</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <textarea id="bookingNotes"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('bookingModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveBooking()">Save Booking</button>
+    </div>
+  </div>
+</div>
+
+<!-- Payment Modal -->
+<div class="modal-overlay" id="paymentModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="paymentModalTitle">Add Payment Milestone</h3>
+      <button class="modal-close" onclick="closeModal('paymentModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="paymentId">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Customer *</label>
+          <select id="paymentCustomer"><option value="">Select customer</option></select>
+        </div>
+        <div class="form-group">
+          <label>Milestone Name *</label>
+          <input type="text" id="paymentMilestone" placeholder="e.g. Token Amount, 30% Installment">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Amount (₹) *</label>
+          <input type="number" id="paymentAmount">
+        </div>
+        <div class="form-group">
+          <label>Due Date *</label>
+          <input type="date" id="paymentDue">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="paymentStatus"><option>Pending</option><option>Paid</option><option>Overdue</option></select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('paymentModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="savePayment()">Save Payment</button>
+    </div>
+  </div>
+</div>
+
+<!-- Commission Modal -->
+<div class="modal-overlay" id="commissionModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add Commission</h3>
+      <button class="modal-close" onclick="closeModal('commissionModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="commId">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Agent Name *</label>
+          <select id="commAgent"><option value="">Select agent</option></select>
+        </div>
+        <div class="form-group">
+          <label>Property *</label>
+          <select id="commProperty"><option value="">Select property</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Sale Value (₹)</label>
+          <input type="number" id="commSaleValue">
+        </div>
+        <div class="form-group">
+          <label>Commission % *</label>
+          <input type="number" id="commPct" step="0.1" placeholder="e.g. 2.5">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="commStatus"><option>Pending</option><option>Paid</option></select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('commissionModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCommission()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// FIREBASE MULTI-CLIENT CONFIG
+// ============================================================
+const firebaseConfigs = {
+  companyA: {
+    apiKey: "YOUR_COMPANY_A_API_KEY",
+    authDomain: "company-a.firebaseapp.com",
+    projectId: "company-a-project",
+    storageBucket: "company-a.appspot.com",
+    messagingSenderId: "123456789",
+    appId: "1:123456789:web:abcdef"
+  },
+  companyB: {
+    apiKey: "YOUR_COMPANY_B_API_KEY",
+    authDomain: "company-b.firebaseapp.com",
+    projectId: "company-b-project",
+    storageBucket: "company-b.appspot.com",
+    messagingSenderId: "987654321",
+    appId: "1:987654321:web:fedcba"
+  },
+  demo: {
+    // For demo, we use a placeholder — replace with actual demo Firebase project
+    apiKey: "demo-api-key",
+    authDomain: "demo.firebaseapp.com",
+    projectId: "demo-realestate-erp",
+    storageBucket: "demo.appspot.com",
+    messagingSenderId: "000000000",
+    appId: "1:000000:web:000000"
+  }
+};
+
+const companyNames = {
+  companyA: 'Sunrise Realty',
+  companyB: 'Urban Homes Ltd',
+  demo: 'Demo Account'
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let app = null, auth = null, db = null;
+let currentUser = null, currentRole = 'agent', currentCompany = null;
+let allProperties = [], allLeads = [], allCustomers = [], allVisits = [], allBookings = [], allPayments = [], allCommissions = [], allUsers = [];
+let aiUsageCount = 0;
+const AI_LIMIT = 20;
+
+// ============================================================
+// DETECT COMPANY FROM SUBDOMAIN OR SELECTION
+// ============================================================
+function detectCompanyFromSubdomain() {
+  const hostname = window.location.hostname;
+  const parts = hostname.split('.');
+  if (parts.length >= 3) {
+    const sub = parts[0].toLowerCase();
+    if (firebaseConfigs[sub]) return sub;
+    if (sub === 'sunrise') return 'companyA';
+    if (sub === 'urban') return 'companyB';
+  }
+  return null;
+}
+
+// ============================================================
+// FIREBASE INIT
+// ============================================================
+function initFirebase(companyKey) {
+  if (app) {
+    try { app.delete(); } catch(e) {}
+  }
+  const config = firebaseConfigs[companyKey];
+  if (!config) { showToast('Unknown company configuration', 'error'); return false; }
+  try {
+    app = firebase.initializeApp(config, 'main-' + Date.now());
+    auth = firebase.auth(app);
+    db = firebase.firestore(app);
+    currentCompany = companyKey;
+    document.getElementById('companyBadge').textContent = companyNames[companyKey] || companyKey;
+    return true;
+  } catch(e) {
+    console.error(e);
+    showToast('Firebase init failed: ' + e.message, 'error');
+    return false;
+  }
+}
+
+// ============================================================
+// AUTH
+// ============================================================
+document.getElementById('loginTab').addEventListener('click', () => {
+  document.getElementById('loginTab').classList.add('active');
+  document.getElementById('registerTab').classList.remove('active');
+  document.getElementById('loginForm').style.display = 'block';
+  document.getElementById('registerForm').style.display = 'none';
+});
+document.getElementById('registerTab').addEventListener('click', () => {
+  document.getElementById('registerTab').classList.add('active');
+  document.getElementById('loginTab').classList.remove('active');
+  document.getElementById('loginForm').style.display = 'none';
+  document.getElementById('registerForm').style.display = 'block';
+});
+
+// Auto-detect subdomain
+const subCompany = detectCompanyFromSubdomain();
+if (subCompany) {
+  document.getElementById('companySelect').value = subCompany;
+  document.querySelector('.company-selector').style.display = 'none';
+}
+
+document.getElementById('loginBtn').addEventListener('click', async () => {
+  const company = document.getElementById('companySelect').value || subCompany;
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPassword').value;
+  if (!company) return showAuthError('Please select a company');
+  if (!email || !pass) return showAuthError('Please enter email and password');
+  
+  const btn = document.getElementById('loginBtn');
+  btn.innerHTML = '<span class="spinner"></span> Signing in...';
+  btn.disabled = true;
+  
+  if (!initFirebase(company)) { btn.textContent = 'Sign In'; btn.disabled = false; return; }
+  
+  try {
+    const cred = await auth.signInWithEmailAndPassword(email, pass);
+    await loadUserProfile(cred.user);
+  } catch(e) {
+    showAuthError(getAuthError(e.code));
+    btn.textContent = 'Sign In';
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('registerBtn').addEventListener('click', async () => {
+  const company = document.getElementById('companySelect').value || subCompany;
+  const name = document.getElementById('regName').value.trim();
+  const role = document.getElementById('regRole').value;
+  const email = document.getElementById('regEmail').value.trim();
+  const pass = document.getElementById('regPassword').value;
+  if (!company) return showAuthError('Please select a company');
+  if (!name || !email || !pass) return showAuthError('Please fill all fields');
+  if (pass.length < 8) return showAuthError('Password must be at least 8 characters');
+  
+  const btn = document.getElementById('registerBtn');
+  btn.innerHTML = '<span class="spinner"></span> Creating...';
+  btn.disabled = true;
+  
+  if (!initFirebase(company)) { btn.textContent = 'Create Account'; btn.disabled = false; return; }
+  
+  try {
+    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    await db.collection('users').doc(cred.user.uid).set({
+      name, email, role, company,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    await loadUserProfile(cred.user);
+  } catch(e) {
+    showAuthError(getAuthError(e.code));
+    btn.textContent = 'Create Account';
+    btn.disabled = false;
+  }
+});
+
+async function loadUserProfile(user) {
+  try {
+    const doc = await db.collection('users').doc(user.uid).get();
+    if (doc.exists) {
+      const data = doc.data();
+      currentUser = { uid: user.uid, email: user.email, ...data };
+      currentRole = data.role || 'agent';
+    } else {
+      currentUser = { uid: user.uid, email: user.email, name: user.email, role: 'agent' };
+      currentRole = 'agent';
+    }
+    enterApp();
+  } catch(e) {
+    showAuthError('Failed to load profile: ' + e.message);
+    document.getElementById('loginBtn').textContent = 'Sign In';
+    document.getElementById('loginBtn').disabled = false;
+  }
+}
+
+function enterApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  
+  // Set user info
+  const name = currentUser.name || currentUser.email;
+  document.getElementById('userName').textContent = name;
+  document.getElementById('userRole').textContent = capitalize(currentRole);
+  document.getElementById('userAvatar').textContent = name.charAt(0).toUpperCase();
+  
+  // Apply role class
+  document.body.classList.remove('role-admin', 'role-manager', 'role-agent');
+  document.body.classList.add('role-' + currentRole);
+  if (currentRole === 'admin') {
+    document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'flex');
+    document.querySelectorAll('.admin-only-block').forEach(el => el.style.display = 'block');
+  }
+  
+  // Start app
+  loadDashboard();
+  loadAllData();
+}
+
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  if (auth) await auth.signOut();
+  currentUser = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('loginBtn').textContent = 'Sign In';
+  document.getElementById('loginBtn').disabled = false;
+});
+
+function getAuthError(code) {
+  const map = {
+    'auth/wrong-password': 'Incorrect password.',
+    'auth/user-not-found': 'No account found with this email.',
+    'auth/email-already-in-use': 'Email already registered.',
+    'auth/weak-password': 'Password too weak.',
+    'auth/invalid-email': 'Invalid email address.',
+    'auth/too-many-requests': 'Too many attempts. Try again later.'
+  };
+  return map[code] || 'Authentication failed. Please try again.';
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('authError');
+  el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 5000);
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+document.querySelectorAll('.nav-item[data-page]').forEach(item => {
+  item.addEventListener('click', () => {
+    navigateTo(item.dataset.page);
+    closeSidebar();
+  });
+});
+
+function navigateTo(page) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const navItem = document.querySelector(`.nav-item[data-page="${page}"]`);
+  if (navItem) navItem.classList.add('active');
+  const pageEl = document.getElementById('page-' + page);
+  if (pageEl) pageEl.classList.add('active');
+  
+  const titles = {
+    dashboard: 'Dashboard', properties: 'Properties', leads: 'Leads & CRM',
+    customers: 'Customers', sitevisits: 'Site Visits', bookings: 'Bookings',
+    payments: 'Payments', commissions: 'Commissions', reports: 'Reports', ai: 'AI Assistant', users: 'Manage Users'
+  };
+  document.getElementById('pageTitle').textContent = titles[page] || page;
+  
+  // Load page data
+  if (page === 'dashboard') renderDashboard();
+  else if (page === 'properties') renderProperties();
+  else if (page === 'leads') renderLeads();
+  else if (page === 'customers') renderCustomers();
+  else if (page === 'sitevisits') renderVisits();
+  else if (page === 'bookings') renderBookings();
+  else if (page === 'payments') renderPayments();
+  else if (page === 'commissions') renderCommissions();
+  else if (page === 'reports') renderReports();
+  else if (page === 'users') renderUsers();
+}
+
+// Mobile sidebar
+document.getElementById('menuToggle').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarOverlay').classList.toggle('show');
+});
+document.getElementById('sidebarOverlay').addEventListener('click', closeSidebar);
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarOverlay').classList.remove('show');
+}
+
+// ============================================================
+// DATA LOADING
+// ============================================================
+async function loadAllData() {
+  await Promise.all([
+    loadCollection('properties', d => { allProperties = d; }),
+    loadCollection('leads', d => { allLeads = d; }),
+    loadCollection('customers', d => { allCustomers = d; }),
+    loadCollection('siteVisits', d => { allVisits = d; }),
+    loadCollection('bookings', d => { allBookings = d; }),
+    loadCollection('payments', d => { allPayments = d; }),
+    loadCollection('commissions', d => { allCommissions = d; }),
+    loadCollection('users', d => { allUsers = d; })
+  ]);
+  renderDashboard();
+}
+
+async function loadCollection(name, callback) {
+  try {
+    const snap = await db.collection(name).orderBy('createdAt', 'desc').limit(200).get();
+    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  } catch(e) {
+    console.warn('Load ' + name, e.message);
+    callback([]);
+  }
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+function loadDashboard() {
+  renderDashboard();
+}
+
+function renderDashboard() {
+  // Stats
+  const revenue = allPayments.filter(p => p.status === 'Paid').reduce((a, b) => a + (Number(b.amount) || 0), 0);
+  document.getElementById('stat-properties').textContent = allProperties.length;
+  document.getElementById('stat-leads').textContent = allLeads.filter(l => l.stage !== 'Closed').length;
+  document.getElementById('stat-bookings').textContent = allBookings.length;
+  document.getElementById('stat-revenue').textContent = '₹' + formatNum(revenue);
+
+  // Recent leads
+  const dashLeads = allLeads.slice(0, 5);
+  const dashTbl = document.getElementById('dashLeadsTable');
+  if (dashLeads.length === 0) {
+    dashTbl.innerHTML = '<tr><td colspan="4"><div class="empty-state"><p>No leads yet</p></div></td></tr>';
+  } else {
+    dashTbl.innerHTML = dashLeads.map(l => `
+      <tr>
+        <td>${esc(l.name)}</td>
+        <td>${esc(l.interest || '—')}</td>
+        <td>${stageBadge(l.stage)}</td>
+        <td>${esc(l.agentName || '—')}</td>
+      </tr>`).join('');
+  }
+
+  // Sales chart
+  renderSalesChart();
+  
+  // Donut chart
+  const avail = allProperties.filter(p => p.status === 'Available').length;
+  const sold = allProperties.filter(p => p.status === 'Sold').length;
+  const total = avail + sold || 1;
+  const circ = 2 * Math.PI * 35;
+  const soldPct = sold / total;
+  const availPct = avail / total;
+  document.getElementById('donutAvailable').style.strokeDasharray = `${availPct * circ} ${circ}`;
+  document.getElementById('donutSold').style.strokeDasharray = `${soldPct * circ} ${circ}`;
+  document.getElementById('donutSold').style.strokeDashoffset = `-${availPct * circ}`;
+  document.getElementById('donutPct').textContent = Math.round(soldPct * 100) + '%';
+  document.getElementById('legend-available').textContent = 'Available: ' + avail;
+  document.getElementById('legend-sold').textContent = 'Sold: ' + sold;
+
+  // Upcoming visits
+  const upcoming = allVisits.filter(v => v.status === 'Scheduled').slice(0, 3);
+  const visitEl = document.getElementById('upcomingVisits');
+  if (upcoming.length === 0) {
+    visitEl.innerHTML = '<span style="color:var(--text-secondary)">No upcoming visits</span>';
+  } else {
+    visitEl.innerHTML = upcoming.map(v => `
+      <div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:500">${esc(v.leadName || '—')}</div>
+          <div style="font-size:11px;color:var(--text-secondary)">${esc(v.propertyName || '—')}</div>
+        </div>
+        <div style="text-align:right;font-size:11px;color:var(--text-secondary)">${esc(v.date || '')} ${esc(v.time || '')}</div>
+      </div>`).join('');
+  }
+}
+
+function renderSalesChart() {
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const currentMonth = new Date().getMonth();
+  const last6 = [];
+  for (let i = 5; i >= 0; i--) {
+    const m = (currentMonth - i + 12) % 12;
+    const count = allBookings.filter(b => {
+      if (!b.createdAt) return false;
+      const d = b.createdAt.toDate ? b.createdAt.toDate() : new Date(b.createdAt);
+      return d.getMonth() === m;
+    }).length;
+    last6.push({ label: months[m], value: count });
+  }
+  const max = Math.max(...last6.map(d => d.value), 1);
+  const chart = document.getElementById('salesChart');
+  chart.innerHTML = last6.map(d => `
+    <div class="bar-item">
+      <div class="bar-value">${d.value}</div>
+      <div class="bar" style="height:${Math.max(4,(d.value/max)*90)}px"></div>
+      <div class="bar-label">${d.label}</div>
+    </div>`).join('');
+}
+
+// ============================================================
+// PROPERTIES
+// ============================================================
+function renderProperties() {
+  let data = [...allProperties];
+  const search = document.getElementById('propSearch').value.toLowerCase();
+  const type = document.getElementById('propTypeFilter').value;
+  const status = document.getElementById('propStatusFilter').value;
+  if (search) data = data.filter(p => p.name?.toLowerCase().includes(search) || p.location?.toLowerCase().includes(search));
+  if (type) data = data.filter(p => p.type === type);
+  if (status) data = data.filter(p => p.status === status);
+  
+  const tbl = document.getElementById('propertiesTable');
+  if (data.length === 0) {
+    tbl.innerHTML = '<tr><td colspan="6"><div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><p>No properties found</p></div></td></tr>';
+    return;
+  }
+  tbl.innerHTML = data.map(p => `
+    <tr>
+      <td><strong>${esc(p.name)}</strong></td>
+      <td>${esc(p.location || '—')}</td>
+      <td><span class="badge badge-info">${esc(p.type || '—')}</span></td>
+      <td>₹${formatNum(p.price)}</td>
+      <td>${p.status === 'Sold' ? '<span class="badge badge-success">Sold</span>' : '<span class="badge badge-warning">Available</span>'}</td>
+      <td>
+        <div class="action-btns">
+          <button class="btn btn-outline btn-sm" onclick="editProperty('${p.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteDoc('properties','${p.id}','allProperties',renderProperties)">Del</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+['propSearch','propTypeFilter','propStatusFilter'].forEach(id => {
+  document.getElementById(id)?.addEventListener('input', renderProperties);
+  document.getElementById(id)?.addEventListener('change', renderProperties);
+});
+
+function editProperty(id) {
+  const p = allProperties.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('propId').value = id;
+  document.getElementById('propName').value = p.name || '';
+  document.getElementById('propLocation').value = p.location || '';
+  document.getElementById('propType').value = p.type || 'Flat';
+  document.getElementById('propPrice').value = p.price || '';
+  document.getElementById('propStatus').value = p.status || 'Available';
+  document.getElementById('propSize').value = p.size || '';
+  document.getElementById('propDesc').value = p.description || '';
+  document.getElementById('propImage').value = p.imageUrl || '';
+  document.getElementById('propertyModalTitle').textContent = 'Edit Property';
+  openModal('propertyModal');
+}
+
+async function saveProperty() {
+  const id = document.getElementById('propId').value;
+  const name = document.getElementById('propName').value.trim();
+  const location = document.getElementById('propLocation').value.trim();
+  if (!name || !location) return showToast('Name and location required', 'error');
+  
+  const data = {
+    name, location,
+    type: document.getElementById('propType').value,
+    price: Number(document.getElementById('propPrice').value) || 0,
+    status: document.getElementById('propStatus').value,
+    size: Number(document.getElementById('propSize').value) || 0,
+    description: document.getElementById('propDesc').value,
+    imageUrl: document.getElementById('propImage').value,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  
+  try {
+    if (id) {
+      await db.collection('properties').doc(id).update(data);
+      const idx = allProperties.findIndex(p => p.id === id);
+      if (idx >= 0) allProperties[idx] = { id, ...data };
+      showToast('Property updated!', 'success');
+    } else {
+      data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+      const ref = await db.collection('properties').add(data);
+      allProperties.unshift({ id: ref.id, ...data });
+      showToast('Property added!', 'success');
+    }
+    closeModal('propertyModal');
+    renderProperties();
+    resetForm(['propId','propName','propLocation','propPrice','propSize','propDesc','propImage']);
+    document.getElementById('propertyModalTitle').textContent = 'Add Property';
+  } catch(e) {
+    showToast('Error: ' + e.message, 'error');
+  }
+}
+
+// ============================================================
+// LEADS
+// ============================================================
+let currentLeadStage = '';
+document.querySelectorAll('#page-leads .tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#page-leads .tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentLeadStage = btn.dataset.stage;
+    renderLeads();
+  });
+});
+
+document.getElementById('leadSearch')?.addEventListener('input', renderLeads);
+
+function renderLeads() {
+  let data = [...allLeads];
+  const search = document.getElementById('leadSearch').value.toLowerCase();
+  if (currentLeadStage) data = data.filter(l => l.stage === currentLeadStage);
+  if (search) data = data.filter(l => l.name?.toLowerCase().includes(search) || l.phone?.includes(search));
+  if (currentRole === 'agent') data = data.filter(l => l.agentId === currentUser.uid);
+  
+  const tbl = document.getElementById('leadsTable');
+  if (data.length === 0) {
+    tbl.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>No leads found</p></div></td></tr>';
+    return;
+  }
+  tbl.innerHTML = data.map(l => `
+    <tr>
+      <td><strong>${esc(l.name)}</strong></td>
+      <td>${esc(l.phone || '—')}</td>
+      <td>${esc(l.interest || '—')}</td>
+      <td>${stageBadge(l.stage)}</td>
+      <td>${esc(l.agentName || '—')}</td>
+      <td>${formatDate(l.createdAt)}</td>
+      <td>
+        <div class="action-btns">
+          <button class="btn btn-outline btn-sm" onclick="editLead('${l.id}')">Edit</button>
+          <button class="btn btn-success btn-sm" onclick="quickConvert('${l.id}')">→ Customer</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteDoc('leads','${l.id}','allLeads',renderLeads)">Del</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function editLead(id) {
+  const l = allLeads.find(x => x.id === id);
+  if (!l) return;
+  document.getElementById('leadId').value = id;
+  document.getElementById('leadName').value = l.name || '';
+  document.getElementById('leadPhone').value = l.phone || '';
+  document.getElementById('leadEmail').value = l.email || '';
+  document.getElementById('leadInterest').value = l.interest || '';
+  document.getElementById('leadStage').value = l.stage || 'New';
+  document.getElementById('leadBudget').value = l.budget || '';
+  document.getElementById('leadNotes').value = l.notes || '';
+  populateAgentSelect('leadAgent', l.agentId);
+  document.getElementById('convertLeadBtn').style.display = 'inline-flex';
+  document.getElementById('leadModalTitle').textContent = 'Edit Lead';
+  openModal('leadModal');
+}
+
+async function saveLead() {
+  const id = document.getElementById('leadId').value;
+  const name = document.getElementById('leadName').value.trim();
+  const phone = document.getElementById('leadPhone').value.trim();
+  if (!name) return showToast('Name is required', 'error');
+  
+  const agentSelect = document.getElementById('leadAgent');
+  const agentId = agentSelect.value;
+  const agentName = agentSelect.options[agentSelect.selectedIndex]?.text || '';
+  
+  const data = {
+    name, phone,
+    email: document.getElementById('leadEmail').value,
+    interest: document.getElementById('leadInterest').value,
+    stage: document.getElementById('leadStage').value,
+    budget: Number(document.getElementById('leadBudget').value) || 0,
+    notes: document.getElementById('leadNotes').value,
+    agentId, agentName,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  
+  try {
+    if (id) {
+      await db.collection('leads').doc(id).update(data);
+      const idx = allLeads.findIndex(l => l.id === id);
+      if (idx >= 0) allLeads[idx] = { id, ...data };
+      showToast('Lead updated!', 'success');
+    } else {
+      data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+      const ref = await db.collection('leads').add(data);
+      allLeads.unshift({ id: ref.id, ...data });
+      showToast('Lead added!', 'success');
+    }
+    closeModal('leadModal');
+    resetLeadForm();
+    renderLeads();
+    renderDashboard();
+  } catch(e) {
+    showToast('Error: ' + e.message, 'error');
+  }
+}
+
+function resetLeadForm() {
+  ['leadId','leadName','leadPhone','leadEmail','leadInterest','leadBudget','leadNotes'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('convertLeadBtn').style.display = 'none';
+  document.getElementById('leadModalTitle').textContent = 'Add Lead';
+}
+
+function quickConvert(id) {
+  const l = allLeads.find(x => x.id === id);
+  if (!l) return;
+  document.getElementById('custName').value = l.name || '';
+  document.getElementById('custPhone').value = l.phone || '';
+  document.getElementById('custEmail').value = l.email || '';
+  populatePropertySelect('custProperty');
+  openModal('customerModal');
+}
+
+function convertToCustomer() {
+  const id = document.getElementById('leadId').value;
+  quickConvert(id);
+  closeModal('leadModal');
+}
+
+// ============================================================
+// CUSTOMERS
+// ============================================================
+function renderCustomers() {
+  const tbl = document.getElementById('customersTable');
+  if (allCustomers.length === 0) {
+    tbl.innerHTML = '<tr><td colspan="6"><div class="empty-state"><p>No customers yet</p></div></td></tr>';
+    return;
+  }
+  tbl.innerHTML = allCustomers.map(c => `
+    <tr>
+      <td><strong>${esc(c.name)}</strong></td>
+      <td>${esc(c.email || '—')}</td>
+      <td>${esc(c.phone || '—')}</td>
+      <td>${esc(c.propertyName || '—')}</td>
+      <td>₹${formatNum(totalPaidByCustomer(c.id))}</td>
+      <td>
+        <div class="action-btns">
+          <button class="btn btn-outline btn-sm" onclick="editCustomer('${c.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteDoc('customers','${c.id}','allCustomers',renderCustomers)">Del</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function totalPaidByCustomer(custId) {
+  return allPayments.filter(p => p.customerId === custId && p.status === 'Paid').reduce((a,b) => a + (Number(b.amount)||0), 0);
+}
+
+function editCustomer(id) {
+  const c = allCustomers.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('custId').value = id;
+  document.getElementById('custName').value = c.name || '';
+  document.getElementById('custPhone').value = c.phone || '';
+  document.getElementById('custEmail').value = c.email || '';
+  document.getElementById('custAddress').value = c.address || '';
+  populatePropertySelect('custProperty', c.propertyId);
+  openModal('customerModal');
+}
+
+async function saveCustomer() {
+  const id = document.getElementById('custId').value;
+  const name = document.getElementById('custName').value.trim();
+  if (!name) return showToast('Name is required', 'error');
+  
+  const propSel = document.getElementById('custProperty');
+  const propertyId = propSel.value;
+  const propertyName = propSel.options[propSel.selectedIndex]?.text || '';
+  
+  const data = {
+    name,
+    phone: document.getElementById('custPhone').value,
+    email: document.getElementById('custEmail').value,
+    address: document.getElementById('custAddress').value,
+    propertyId, propertyName,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  
+  try {
+    if (id) {
+      await db.collection('customers').doc(id).update(data);
+      const idx = allCustomers.findIndex(c => c.id === id);
+      if (idx >= 0) allCustomers[idx] = { id, ...data };
+    } else {
+      data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+      const ref = await db.collection('customers').add(data);
+      allCustomers.unshift({ id: ref.id, ...data });
+    }
+    showToast('Customer saved!', 'success');
+    closeModal('customerModal');
+    resetForm(['custId','custName','custPhone','custEmail','custAddress']);
+    renderCustomers();
+  } catch(e) {
+    showToast('Error: ' + e.message, 'error');
+  }
+}
+
+// ============================================================
+// SITE VISITS
+// ============================================================
+function renderVisits() {
+  let data = [...allVisits];
+  const status = document.getElementById('visitStatusFilter').value;
+  if (status) data = data.filter(v => v.status === status);
+  if (currentRole === 'agent') data = data.filter(v => v.agentId === currentUser.uid);
+  
+  const tbl = document.getElementById('visitsTable');
+  if (data.length === 0) {
+    tbl.innerHTML = '<tr><td colspan="6"><div class="empty-state"><p>No visits found</p></div></td></tr>';
+    return;
+  }
+  tbl.innerHTML = data.map(v => `
+    <tr>
+      <td>${esc(v.leadName || '—')}</td>
+      <td>${esc(v.propertyName || '—')}</td>
+      <td>${esc(v.agentName || '—')}</td>
+      <td>${esc(v.date || '—')} ${esc(v.time || '')}</td>
+      <td>${visitStatusBadge(v.status)}</td>
+      <td>
+        <div class="action-btns">
+          <button class="btn btn-outline btn-sm" onclick="editVisit('${v.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteDoc('siteVisits','${v.id}','allVisits',renderVisits)">Del</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+document.getElementById('visitStatusFilter')?.addEventListener('change', renderVisits);
+
+function editVisit(id) {
+  const v = allVisits.find(x => x.id === id);
+  if (!v) return;
+  document.getElementById('visitId').value = id;
+  populateLeadSelect('visitLead', v.leadId);
+  populatePropertySelect('visitProperty', v.propertyId);
+  populateAgentSelect('visitAgent', v.agentId);
+  document.getElementById('visitStatus').value = v.status || 'Scheduled';
+  document.getElementById('visitDate').value = v.date || '';
+  document.getElementById('visitTime').value = v.time || '';
+  document.getElementById('visitNotes').value = v.notes || '';
+  document.getElementById('visitModalTitle').textContent = 'Edit Visit';
+  openModal('visitModal');
+}
+
+async function saveVisit() {
+  const id = document.getElementById('visitId').value;
+  const date = document.getElementById('visitDate').value;
+  if (!date) return showToast('Date is required', 'error');
+  
+  const leadSel = document.getElementById('visitLead');
+  const propSel = document.getElementById('visitProperty');
+  const agentSel = document.getElementById('visitAgent');
+  
+  const data = {
+    leadId: leadSel.value,
+    leadName: leadSel.options[leadSel.selectedIndex]?.text || '',
+    propertyId: propSel.value,
+    propertyName: propSel.options[propSel.selectedIndex]?.text || '',
+    agentId: agentSel.value,
+    agentName: agentSel.options[agentSel.selectedIndex]?.text || '',
+    status: document.getElementById('visitStatus').value,
+    date, time: document.getElementById('visitTime').value,
+    notes: document.getElementById('visitNotes').value,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  
+  try {
+    if (id) {
+      await db.collection('siteVisits').doc(id).update(data);
+      const idx = allVisits.findIndex(v => v.id === id);
+      if (idx >= 0) allVisits[idx] = { id, ...data };
+    } else {
+      data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+      const ref = await db.collection('siteVisits').add(data);
+      allVisits.unshift({ id: ref.id, ...data });
+    }
+    showToast('Visit saved!', 'success');
+    closeModal('visitModal');
+    resetForm(['visitId','visitDate','visitTime','visitNotes']);
+    document.getElementById('visitModalTitle').textContent = 'Schedule Site Visit';
+    renderVisits();
+  } catch(e) {
+    showToast('Error: ' + e.message, 'error');
+  }
+}
+
+// ============================================================
+// BOOKINGS
+// ============================================================
+function renderBookings() {
+  const tbl = document.getElementById('bookingsTable');
+  if (allBookings.length === 0) {
+    tbl.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>No bookings yet</p></div></td></tr>';
+    return;
+  }
+  tbl.innerHTML = allBookings.map(b => `
+    <tr>
+      <td><strong>#${b.id.slice(-6).toUpperCase()}</strong></td>
+      <td>${esc(b.customerName || '—')}</td>
+      <td>${esc(b.propertyName || '—')}</td>
+      <td>₹${formatNum(b.amount)}</td>
+      <td>${bookingStatusBadge(b.status)}</td>
+      <td>${formatDate(b.createdAt)}</td>
+      <td>
+        <div class="action-btns">
+          <button class="btn btn-outline btn-sm" onclick="editBooking('${b.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteDoc('bookings','${b.id}','allBookings',renderBookings)">Del</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function editBooking(id) {
+  const b = allBookings.find(x => x.id === id);
+  if (!b) return;
+  document.getElementById('bookingId').value = id;
+  populateCustomerSelect('bookingCustomer', b.customerId);
+  populatePropertySelect('bookingProperty', b.propertyId);
+  document.getElementById('bookingAmount').value = b.amount || '';
+  document.getElementById('bookingStatus').value = b.status || 'Pending';
+  document.getElementById('bookingNotes').value = b.notes || '';
+  document.getElementById('bookingModalTitle').textContent = 'Edit Booking';
+  openModal('bookingModal');
+}
+
+async function saveBooking() {
+  const id = document.getElementById('bookingId').value;
+  const custSel = document.getElementById('bookingCustomer');
+  const propSel = document.getElementById('bookingProperty');
+  
+  if (!custSel.value || !propSel.value) return showToast('Select customer and property', 'error');
+  
+  const data = {
+    customerId: custSel.value,
+    customerName: custSel.options[custSel.selectedIndex]?.text || '',
+    propertyId: propSel.value,
+    propertyName: propSel.options[propSel.selectedIndex]?.text || '',
+    amount: Number(document.getElementById('bookingAmount').value) || 0,
+    status: document.getElementById('bookingStatus').value,
+    notes: document.getElementById('bookingNotes').value,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  
+  try {
+    if (id) {
+      await db.collection('bookings').doc(id).update(data);
+      const idx = allBookings.findIndex(b => b.id === id);
+      if (idx >= 0) allBookings[idx] = { id, ...data };
+    } else {
+      data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+      const ref = await db.collection('bookings').add(data);
+      allBookings.unshift({ id: ref.id, ...data });
+    }
+    showToast('Booking saved!', 'success');
+    closeModal('bookingModal');
+    resetForm(['bookingId','bookingAmount','bookingNotes']);
+    document.getElementById('bookingModalTitle').textContent = 'New Booking';
+    renderBookings();
+    renderDashboard();
+  } catch(e) {
+    showToast('Error: ' + e.message, 'error');
+  }
+}
+
+// ============================================================
+// PAYMENTS
+// ============================================================
+function renderPayments() {
+  const tbl = document.getElementById('paymentsTable');
+  if (allPayments.length === 0) {
+    tbl.innerHTML = '<tr><td colspan="6"><div class="empty-state"><p>No payment records</p></div></td></tr>';
+    return;
+  }
+  tbl.innerHTML = allPayments.map(p => `
+    <tr>
+      <td>${esc(p.customerName || '—')}</td>
+      <td>${esc(p.milestone || '—')}</td>
+      <td>₹${formatNum(p.amount)}</td>
+      <td>${esc(p.dueDate || '—')}</td>
+      <td>${paymentStatusBadge(p.status)}</td>
+      <td>
+        <div class="action-btns">
+          ${p.status !== 'Paid' ? `<button class="btn btn-success btn-sm" onclick="markPaid('${p.id}')">Mark Paid</button>` : ''}
+          <button class="btn btn-danger btn-sm" onclick="deleteDoc('payments','${p.id}','allPayments',renderPayments)">Del</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+async function markPaid(id) {
+  try {
+    await db.collection('payments').doc(id).update({ status: 'Paid' });
+    const idx = allPayments.findIndex(p => p.id === id);
+    if (idx >= 0) allPayments[idx].status = 'Paid';
+    renderPayments();
+    showToast('Marked as paid!', 'success');
+  } catch(e) {
+    showToast('Error: ' + e.message, 'error');
+  }
+}
+
+async function savePayment() {
+  const id = document.getElementById('paymentId').value;
+  const custSel = document.getElementById('paymentCustomer');
+  const milestone = document.getElementById('paymentMilestone').value.trim();
+  if (!custSel.value || !milestone) return showToast('Fill all required fields', 'error');
+  
+  const data = {
+    customerId: custSel.value,
+    customerName: custSel.options[custSel.selectedIndex]?.text || '',
+    milestone,
+    amount: Number(document.getElementById('paymentAmount').value) || 0,
+    dueDate: document.getElementById('paymentDue').value,
+    status: document.getElementById('paymentStatus').value,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  
+  try {
+    if (id) {
+      await db.collection('payments').doc(id).update(data);
+    } else {
+      data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+      const ref = await db.collection('payments').add(data);
+      allPayments.unshift({ id: ref.id, ...data });
+    }
+    showToast('Payment saved!', 'success');
+    closeModal('paymentModal');
+    resetForm(['paymentId','paymentMilestone','paymentAmount','paymentDue']);
+    renderPayments();
+  } catch(e) {
+    showToast('Error: ' + e.message, 'error');
+  }
+}
+
+// ============================================================
+// COMMISSIONS
+// ============================================================
+function renderCommissions() {
+  const tbl = document.getElementById('commissionsTable');
+  if (allCommissions.length === 0) {
+    tbl.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>No commissions recorded</p></div></td></tr>';
+    return;
+  }
+  tbl.innerHTML = allCommissions.map(c => {
+    const commAmt = (c.saleValue * c.pct / 100).toFixed(0);
+    return `
+      <tr>
+        <td>${esc(c.agentName || '—')}</td>
+        <td>${esc(c.propertyName || '—')}</td>
+        <td>₹${formatNum(c.saleValue)}</td>
+        <td>${c.pct}%</td>
+        <td>₹${formatNum(commAmt)}</td>
+        <td>${c.status === 'Paid' ? '<span class="badge badge-success">Paid</span>' : '<span class="badge badge-warning">Pending</span>'}</td>
+        <td>
+          <div class="action-btns">
+            ${c.status !== 'Paid' ? `<button class="btn btn-success btn-sm" onclick="markCommPaid('${c.id}')">Pay</button>` : ''}
+            <button class="btn btn-danger btn-sm" onclick="deleteDoc('commissions','${c.id}','allCommissions',renderCommissions)">Del</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+async function markCommPaid(id) {
+  try {
+    await db.collection('commissions').doc(id).update({ status: 'Paid' });
+    const idx = allCommissions.findIndex(c => c.id === id);
+    if (idx >= 0) allCommissions[idx].status = 'Paid';
+    renderCommissions();
+    showToast('Commission marked paid!', 'success');
+  } catch(e) {
+    showToast('Error: ' + e.message, 'error');
+  }
+}
+
+async function saveCommission() {
+  const agentSel = document.getElementById('commAgent');
+  const propSel = document.getElementById('commProperty');
+  const pct = Number(document.getElementById('commPct').value);
+  if (!agentSel.value || !pct) return showToast('Fill required fields', 'error');
+  
+  const data = {
+    agentId: agentSel.value,
+    agentName: agentSel.options[agentSel.selectedIndex]?.text || '',
+    propertyId: propSel.value,
+    propertyName: propSel.options[propSel.selectedIndex]?.text || '',
+    saleValue: Number(document.getElementById('commSaleValue').value) || 0,
+    pct,
+    status: document.getElementById('commStatus').value,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  
+  try {
+    const ref = await db.collection('commissions').add(data);
+    allCommissions.unshift({ id: ref.id, ...data });
+    showToast('Commission added!', 'success');
+    closeModal('commissionModal');
+    resetForm(['commId','commSaleValue','commPct']);
+    renderCommissions();
+  } catch(e) {
+    showToast('Error: ' + e.message, 'error');
+  }
+}
+
+// ============================================================
+// REPORTS
+// ============================================================
+function renderReports() {
+  const closed = allLeads.filter(l => l.stage === 'Closed').length;
+  const total = allLeads.length || 1;
+  const convRate = Math.round((closed / total) * 100);
+  const revenue = allPayments.filter(p => p.status === 'Paid').reduce((a,b) => a + (Number(b.amount)||0), 0);
+  const completedVisits = allVisits.filter(v => v.status === 'Completed').length;
+  const activeAgents = [...new Set(allLeads.map(l => l.agentId).filter(Boolean))].length;
+  
+  document.getElementById('rpt-conversion').textContent = convRate + '%';
+  document.getElementById('rpt-revenue').textContent = '₹' + formatNum(revenue);
+  document.getElementById('rpt-agents').textContent = activeAgents;
+  document.getElementById('rpt-visits').textContent = completedVisits;
+  
+  // Pipeline report
+  const stages = ['New','Contacted','Interested','Closed'];
+  const pipelineEl = document.getElementById('pipelineReport');
+  pipelineEl.innerHTML = stages.map(s => {
+    const count = allLeads.filter(l => l.stage === s).length;
+    const pct = Math.round((count / (allLeads.length || 1)) * 100);
+    return `<tr><td>${s}</td><td><strong>${count}</strong></td><td>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="progress-bar" style="flex:1"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <span style="font-size:11px;color:var(--text-secondary);min-width:30px">${pct}%</span>
+      </div></td></tr>`;
+  }).join('');
+  
+  // Payment report
+  const paid = allPayments.filter(p => p.status === 'Paid').reduce((a,b) => a + (Number(b.amount)||0), 0);
+  const pending = allPayments.filter(p => p.status === 'Pending').reduce((a,b) => a + (Number(b.amount)||0), 0);
+  const overdue = allPayments.filter(p => p.status === 'Overdue').reduce((a,b) => a + (Number(b.amount)||0), 0);
+  document.getElementById('paymentReport').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="color:var(--success)">✅ Collected</span>
+        <strong>₹${formatNum(paid)}</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="color:var(--warning)">⏳ Pending</span>
+        <strong>₹${formatNum(pending)}</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="color:var(--danger)">⚠️ Overdue</span>
+        <strong>₹${formatNum(overdue)}</strong>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;justify-content:space-between">
+        <span><strong>Total Expected</strong></span>
+        <strong>₹${formatNum(paid + pending + overdue)}</strong>
+      </div>
+    </div>`;
+}
+
+function exportCSV() {
+  const rows = [['Stage','Count','Percentage']];
+  const stages = ['New','Contacted','Interested','Closed'];
+  stages.forEach(s => {
+    const count = allLeads.filter(l => l.stage === s).length;
+    const pct = Math.round((count / (allLeads.length || 1)) * 100);
+    rows.push([s, count, pct + '%']);
+  });
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'lead-pipeline-report.csv';
+  a.click();
+  showToast('Report exported!', 'success');
+}
+
+// ============================================================
+// AI ASSISTANT
+// ============================================================
+async function sendAIMessage() {
+  const input = document.getElementById('aiInput');
+  const query = input.value.trim();
+  if (!query) return;
+  if (aiUsageCount >= AI_LIMIT) return showToast('Daily AI limit reached. Try again tomorrow.', 'error');
+  
+  addAIMessage(query, 'user');
+  input.value = '';
+  addAIMessage('Thinking...', 'bot loading');
+  
+  aiUsageCount++;
+  updateAIUsage();
+  
+  // Build summarized context (never send raw DB)
+  const context = buildAIContext();
+  
+  try {
+    // Call via Firebase Cloud Function (secure - no API key in frontend)
+    const idToken = await auth.currentUser.getIdToken();
+    const resp = await fetch('https://YOUR_FIREBASE_REGION-YOUR_PROJECT.cloudfunctions.net/askAI', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+      body: JSON.stringify({ query, context })
+    });
+    
+    removeLoadingMsg();
+    
+    if (!resp.ok) throw new Error('Function returned ' + resp.status);
+    const data = await resp.json();
+    addAIMessage(data.response || 'No response received.', 'bot');
+    
+    // Update insights panel
+    document.getElementById('aiInsights').innerHTML = `<em>Last query:</em><br>${esc(query)}<br><br><em>Try asking:</em><br>🏠 "What's our best performing property type?"<br>📊 "Which month had most bookings?"`;
+  } catch(e) {
+    removeLoadingMsg();
+    // Fallback: Use in-browser Claude API for demo
+    await askAIFallback(query, context);
+  }
+}
+
+function buildAIContext() {
+  return {
+    summary: {
+      totalProperties: allProperties.length,
+      availableProperties: allProperties.filter(p => p.status === 'Available').length,
+      soldProperties: allProperties.filter(p => p.status === 'Sold').length,
+      totalLeads: allLeads.length,
+      leadsByStage: {
+        New: allLeads.filter(l => l.stage === 'New').length,
+        Contacted: allLeads.filter(l => l.stage === 'Contacted').length,
+        Interested: allLeads.filter(l => l.stage === 'Interested').length,
+        Closed: allLeads.filter(l => l.stage === 'Closed').length
+      },
+      totalBookings: allBookings.length,
+      confirmedBookings: allBookings.filter(b => b.status === 'Confirmed').length,
+      revenueCollected: allPayments.filter(p => p.status === 'Paid').reduce((a,b) => a + (Number(b.amount)||0), 0),
+      pendingPayments: allPayments.filter(p => p.status === 'Pending').length,
+      propertyTypes: groupBy(allProperties, 'type'),
+      conversionRate: Math.round((allLeads.filter(l => l.stage === 'Closed').length / (allLeads.length || 1)) * 100) + '%'
+    }
+  };
+}
+
+async function askAIFallback(query, context) {
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': '', 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 500,
+        system: `You are a real estate business AI assistant. Analyze data and give actionable insights. Business context: ${JSON.stringify(context.summary)}`,
+        messages: [{ role: 'user', content: query }]
+      })
+    });
+    
+    if (response.status === 401) {
+      // No API key set — generate a smart local response
+      addAIMessage(generateLocalResponse(query, context.summary), 'bot');
+      return;
+    }
+    
+    const data = await response.json();
+    addAIMessage(data.content?.[0]?.text || 'Could not get AI response.', 'bot');
+  } catch(e) {
+    addAIMessage(generateLocalResponse(query, context.summary), 'bot');
+  }
+}
+
+function generateLocalResponse(query, ctx) {
+  const q = query.toLowerCase();
+  if (q.includes('conversion') || q.includes('rate')) {
+    return `📊 Your current lead conversion rate is **${ctx.conversionRate}**. You have ${ctx.leadsByStage.Closed} closed leads out of ${ctx.totalLeads} total. Focus on the ${ctx.leadsByStage.Interested} interested leads for quick wins.`;
+  }
+  if (q.includes('fast') || q.includes('selling') || q.includes('best')) {
+    const types = Object.entries(ctx.propertyTypes || {}).sort((a,b) => b[1]-a[1]);
+    const top = types[0];
+    return `🏠 Based on your inventory, **${top ? top[0] : 'Flats'}** appear most frequently (${top ? top[1] : 0} units). To identify fastest selling, ensure your bookings are tagged with property types.`;
+  }
+  if (q.includes('agent') || q.includes('perform')) {
+    return `👤 To see agent performance, check the Leads section and filter by agent. Your team has generated ${ctx.totalLeads} leads with a ${ctx.conversionRate} conversion rate. Reward top performers and coach agents with low closure rates.`;
+  }
+  if (q.includes('follow') || q.includes('whatsapp') || q.includes('message')) {
+    return `💬 Here's a WhatsApp follow-up template:\n\n"Hi [Name]! 👋 This is [Agent] from [Company]. I wanted to follow up on your interest in [Property]. We have great payment plans starting from just ₹[amount]. When would be a good time for a quick call? 🏠"`;
+  }
+  if (q.includes('hot') || q.includes('lead')) {
+    return `🔥 Your hot leads are those in **Interested** stage (${ctx.leadsByStage.Interested} leads). Prioritize follow-ups with them! Also, ${ctx.leadsByStage.Contacted} leads in "Contacted" stage need re-engagement.`;
+  }
+  if (q.includes('revenue') || q.includes('payment')) {
+    return `💰 Revenue collected so far: **₹${formatNum(ctx.revenueCollected)}**. You have ${ctx.pendingPayments} pending payment installments. Send reminders to customers with upcoming due dates.`;
+  }
+  return `📈 Here's a quick summary of your business:\n\n🏠 ${ctx.totalProperties} properties (${ctx.availableProperties} available, ${ctx.soldProperties} sold)\n👥 ${ctx.totalLeads} leads with ${ctx.conversionRate} conversion\n📋 ${ctx.totalBookings} bookings total\n💰 ₹${formatNum(ctx.revenueCollected)} collected\n\nTo get AI insights, configure your Firebase Cloud Function with an OpenAI or Anthropic API key. See the deployment guide.`;
+}
+
+async function askAI(query) {
+  document.getElementById('aiInput').value = query;
+  await sendAIMessage();
+}
+
+document.getElementById('aiInput').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') sendAIMessage();
+});
+
+function addAIMessage(text, type) {
+  const container = document.getElementById('aiMessages');
+  const div = document.createElement('div');
+  div.className = 'ai-msg ' + type;
+  div.innerHTML = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function removeLoadingMsg() {
+  const msgs = document.querySelectorAll('.ai-msg.loading');
+  msgs.forEach(m => m.remove());
+}
+
+function updateAIUsage() {
+  document.getElementById('aiUsageCount').textContent = aiUsageCount;
+  document.getElementById('aiUsageBar').style.width = (aiUsageCount / AI_LIMIT * 100) + '%';
+}
+
+// ============================================================
+// USERS
+// ============================================================
+function renderUsers() {
+  const tbl = document.getElementById('usersTable');
+  if (allUsers.length === 0) {
+    tbl.innerHTML = '<tr><td colspan="6"><div class="empty-state"><p>No users found</p></div></td></tr>';
+    return;
+  }
+  tbl.innerHTML = allUsers.map(u => `
+    <tr>
+      <td><strong>${esc(u.name || '—')}</strong></td>
+      <td>${esc(u.email || '—')}</td>
+      <td><span class="badge ${u.role === 'admin' ? 'badge-purple' : u.role === 'manager' ? 'badge-info' : 'badge-gray'}">${esc(u.role || 'agent')}</span></td>
+      <td>${esc(companyNames[u.company] || u.company || '—')}</td>
+      <td>${formatDate(u.createdAt)}</td>
+      <td>
+        <select class="filter-input" style="min-width:auto;padding:4px 8px;font-size:12px" onchange="updateUserRole('${u.id}', this.value)">
+          <option ${u.role==='agent'?'selected':''}>agent</option>
+          <option ${u.role==='manager'?'selected':''}>manager</option>
+          <option ${u.role==='admin'?'selected':''}>admin</option>
+        </select>
+      </td>
+    </tr>`).join('');
+}
+
+async function updateUserRole(uid, role) {
+  try {
+    await db.collection('users').doc(uid).update({ role });
+    const idx = allUsers.findIndex(u => u.id === uid);
+    if (idx >= 0) allUsers[idx].role = role;
+    showToast('Role updated!', 'success');
+  } catch(e) {
+    showToast('Error: ' + e.message, 'error');
+  }
+}
+
+// ============================================================
+// GENERIC DELETE
+// ============================================================
+async function deleteDoc(collection, id, arrayName, renderFn) {
+  if (!confirm('Are you sure you want to delete this record?')) return;
+  try {
+    await db.collection(collection).doc(id).delete();
+    const arr = { allProperties, allLeads, allCustomers, allVisits, allBookings, allPayments, allCommissions, allUsers };
+    if (arr[arrayName]) {
+      const filtered = arr[arrayName].filter(x => x.id !== id);
+      // reassign to the module-level array
+      if (arrayName === 'allProperties') allProperties.length = 0, allProperties.push(...filtered);
+      else if (arrayName === 'allLeads') allLeads.length = 0, allLeads.push(...filtered);
+      else if (arrayName === 'allCustomers') allCustomers.length = 0, allCustomers.push(...filtered);
+      else if (arrayName === 'allVisits') allVisits.length = 0, allVisits.push(...filtered);
+      else if (arrayName === 'allBookings') allBookings.length = 0, allBookings.push(...filtered);
+      else if (arrayName === 'allPayments') allPayments.length = 0, allPayments.push(...filtered);
+      else if (arrayName === 'allCommissions') allCommissions.length = 0, allCommissions.push(...filtered);
+      else if (arrayName === 'allUsers') allUsers.length = 0, allUsers.push(...filtered);
+    }
+    renderFn();
+    showToast('Deleted successfully', 'success');
+  } catch(e) {
+    showToast('Error: ' + e.message, 'error');
+  }
+}
+
+// ============================================================
+// MODAL HELPERS
+// ============================================================
+function openModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  modal.classList.add('show');
+  
+  // Pre-populate dropdowns
+  if (id === 'leadModal') populateAgentSelect('leadAgent');
+  if (id === 'visitModal') {
+    populateLeadSelect('visitLead');
+    populatePropertySelect('visitProperty');
+    populateAgentSelect('visitAgent');
+  }
+  if (id === 'bookingModal') {
+    populateCustomerSelect('bookingCustomer');
+    populatePropertySelect('bookingProperty');
+  }
+  if (id === 'paymentModal') populateCustomerSelect('paymentCustomer');
+  if (id === 'customerModal') populatePropertySelect('custProperty');
+  if (id === 'commissionModal') {
+    populateAgentSelect('commAgent');
+    populatePropertySelect('commProperty');
+  }
+}
+
+function closeModal(id) {
+  document.getElementById(id)?.classList.remove('show');
+}
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.classList.remove('show');
+  });
+});
+
+function populatePropertySelect(selectId, selectedId = '') {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  const opts = allProperties.map(p => `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${esc(p.name)} — ${esc(p.location)}</option>`).join('');
+  sel.innerHTML = '<option value="">Select property</option>' + opts;
+}
+
+function populateLeadSelect(selectId, selectedId = '') {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  const opts = allLeads.map(l => `<option value="${l.id}" ${l.id === selectedId ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
+  sel.innerHTML = '<option value="">Select lead</option>' + opts;
+}
+
+function populateCustomerSelect(selectId, selectedId = '') {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  const opts = allCustomers.map(c => `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  sel.innerHTML = '<option value="">Select customer</option>' + opts;
+}
+
+function populateAgentSelect(selectId, selectedId = '') {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  const agents = allUsers.filter(u => ['agent','manager'].includes(u.role));
+  const opts = agents.map(a => `<option value="${a.id}" ${a.id === selectedId ? 'selected' : ''}>${esc(a.name || a.email)}</option>`).join('');
+  sel.innerHTML = '<option value="">Select agent</option>' + opts;
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg, type = '') {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = 'toast ' + type;
+  const icons = { success: '✅', error: '❌', '': 'ℹ️' };
+  toast.innerHTML = `<span>${icons[type] || ''}</span> ${esc(msg)}`;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3500);
+}
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function esc(str) {
+  if (str === undefined || str === null) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function formatNum(n) {
+  const num = Number(n) || 0;
+  if (num >= 10000000) return (num/10000000).toFixed(1) + 'Cr';
+  if (num >= 100000) return (num/100000).toFixed(1) + 'L';
+  if (num >= 1000) return (num/1000).toFixed(1) + 'K';
+  return num.toLocaleString('en-IN');
+}
+
+function formatDate(ts) {
+  if (!ts) return '—';
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  return d.toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
+}
+
+function capitalize(str) { return str ? str.charAt(0).toUpperCase() + str.slice(1) : ''; }
+
+function resetForm(ids) {
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+}
+
+function groupBy(arr, key) {
+  return arr.reduce((acc, item) => {
+    const k = item[key] || 'Other';
+    acc[k] = (acc[k] || 0) + 1;
+    return acc;
+  }, {});
+}
+
+function stageBadge(stage) {
+  const map = { New: 'badge-info', Contacted: 'badge-warning', Interested: 'badge-purple', Closed: 'badge-success' };
+  return `<span class="badge ${map[stage] || 'badge-gray'}">${esc(stage || '—')}</span>`;
+}
+
+function visitStatusBadge(s) {
+  const map = { Scheduled: 'badge-info', Completed: 'badge-success', Cancelled: 'badge-danger' };
+  return `<span class="badge ${map[s] || 'badge-gray'}">${esc(s || '—')}</span>`;
+}
+
+function bookingStatusBadge(s) {
+  const map = { Pending: 'badge-warning', Confirmed: 'badge-success', Cancelled: 'badge-danger' };
+  return `<span class="badge ${map[s] || 'badge-gray'}">${esc(s || '—')}</span>`;
+}
+
+function paymentStatusBadge(s) {
+  const map = { Paid: 'badge-success', Pending: 'badge-warning', Overdue: 'badge-danger' };
+  return `<span class="badge ${map[s] || 'badge-gray'}">${esc(s || '—')}</span>`;
+}
+
+// Arrays are module-scoped, accessed directly in deleteDoc
+
+// Set today's date as default for visit form
+document.addEventListener('DOMContentLoaded', () => {
+  const today = new Date().toISOString().split('T')[0];
+  const visitDate = document.getElementById('visitDate');
+  if (visitDate) visitDate.value = today;
+  const paymentDue = document.getElementById('paymentDue');
+  if (paymentDue) paymentDue.value = today;
+});
+
+// ============================================================
+// DEMO MODE — No Firebase required
+// ============================================================
+let isDemoMode = false;
+
+const DEMO_DATA = {
+  properties: [
+    { id:'p1', name:'Sunrise Heights', location:'Lucknow, Gomti Nagar', type:'Flat', price:5500000, status:'Available', size:1250, description:'Premium 3BHK flats with club house', createdAt: { toDate: () => new Date('2025-01-10') } },
+    { id:'p2', name:'Green Valley Villas', location:'Lucknow, Shaheed Path', type:'Villa', price:12000000, status:'Available', size:2800, description:'Luxury villas with private garden', createdAt: { toDate: () => new Date('2025-01-15') } },
+    { id:'p3', name:'Metro Plaza', location:'Lucknow, Hazratganj', type:'Commercial', price:8000000, status:'Sold', size:900, description:'Prime commercial space in city center', createdAt: { toDate: () => new Date('2025-02-01') } },
+    { id:'p4', name:'Silver Plots Sector 7', location:'Lucknow, Kanpur Road', type:'Plot', price:2200000, status:'Available', size:200, description:'RERA approved residential plots', createdAt: { toDate: () => new Date('2025-02-10') } },
+    { id:'p5', name:'Skyline Apartments', location:'Lucknow, Aliganj', type:'Flat', price:4200000, status:'Sold', size:980, description:'Affordable 2BHK with metro connectivity', createdAt: { toDate: () => new Date('2025-02-20') } },
+    { id:'p6', name:'Royal Residency', location:'Lucknow, Indira Nagar', type:'Villa', price:18000000, status:'Available', size:3500, description:'Ultra-luxury 5BHK villa', createdAt: { toDate: () => new Date('2025-03-01') } },
+  ],
+  leads: [
+    { id:'l1', name:'Rahul Sharma', phone:'+91 9876543210', email:'rahul@gmail.com', interest:'3BHK Flat', stage:'Interested', budget:5500000, agentId:'u1', agentName:'Amit Kumar', notes:'Wants possession by Dec 2025', createdAt:{ toDate:()=>new Date('2025-03-05') } },
+    { id:'l2', name:'Priya Singh', phone:'+91 9823456789', email:'priya@gmail.com', interest:'Villa', stage:'New', budget:12000000, agentId:'u2', agentName:'Sneha Verma', notes:'Looking for green area', createdAt:{ toDate:()=>new Date('2025-03-10') } },
+    { id:'l3', name:'Mohit Agarwal', phone:'+91 9712345678', email:'mohit@gmail.com', interest:'Plot', stage:'Contacted', budget:2500000, agentId:'u1', agentName:'Amit Kumar', notes:'Prefers Kanpur Road area', createdAt:{ toDate:()=>new Date('2025-03-12') } },
+    { id:'l4', name:'Sunita Patel', phone:'+91 9654321098', email:'sunita@gmail.com', interest:'2BHK', stage:'Closed', budget:4500000, agentId:'u2', agentName:'Sneha Verma', notes:'Booked Skyline Apartment', createdAt:{ toDate:()=>new Date('2025-03-15') } },
+    { id:'l5', name:'Vikram Joshi', phone:'+91 9543210987', email:'vikram@gmail.com', interest:'Commercial', stage:'Interested', budget:9000000, agentId:'u1', agentName:'Amit Kumar', notes:'For his business office', createdAt:{ toDate:()=>new Date('2025-03-18') } },
+    { id:'l6', name:'Anjali Mehta', phone:'+91 9432109876', email:'anjali@gmail.com', interest:'3BHK Flat', stage:'Contacted', budget:6000000, agentId:'u2', agentName:'Sneha Verma', notes:'', createdAt:{ toDate:()=>new Date('2025-04-01') } },
+    { id:'l7', name:'Ravi Gupta', phone:'+91 9321098765', email:'ravi@gmail.com', interest:'Villa', stage:'New', budget:15000000, agentId:'u1', agentName:'Amit Kumar', notes:'HNI client, handle with care', createdAt:{ toDate:()=>new Date('2025-04-05') } },
+  ],
+  customers: [
+    { id:'c1', name:'Sunita Patel', phone:'+91 9654321098', email:'sunita@gmail.com', address:'45 Civil Lines, Lucknow', propertyId:'p5', propertyName:'Skyline Apartments' },
+    { id:'c2', name:'Deepak Rawat', phone:'+91 9111222333', email:'deepak@gmail.com', address:'12 Vikas Nagar, Lucknow', propertyId:'p3', propertyName:'Metro Plaza' },
+  ],
+  siteVisits: [
+    { id:'v1', leadName:'Rahul Sharma', leadId:'l1', propertyName:'Sunrise Heights', propertyId:'p1', agentName:'Amit Kumar', agentId:'u1', date:'2026-04-28', time:'11:00', status:'Scheduled', notes:'Client coming with wife' },
+    { id:'v2', leadName:'Mohit Agarwal', leadId:'l3', propertyName:'Silver Plots Sector 7', propertyId:'p4', agentName:'Amit Kumar', agentId:'u1', date:'2026-04-26', time:'15:00', status:'Completed', notes:'Very interested, wants time to decide' },
+    { id:'v3', leadName:'Vikram Joshi', leadId:'l5', propertyName:'Metro Plaza', propertyId:'p3', agentName:'Sneha Verma', agentId:'u2', date:'2026-04-29', time:'12:30', status:'Scheduled', notes:'' },
+    { id:'v4', leadName:'Priya Singh', leadId:'l2', propertyName:'Green Valley Villas', propertyId:'p2', agentName:'Sneha Verma', agentId:'u2', date:'2026-04-22', time:'10:00', status:'Completed', notes:'Liked the villa, needs loan' },
+  ],
+  bookings: [
+    { id:'b1', customerName:'Sunita Patel', customerId:'c1', propertyName:'Skyline Apartments', propertyId:'p5', amount:420000, status:'Confirmed', notes:'Token paid', createdAt:{ toDate:()=>new Date('2025-03-20') } },
+    { id:'b2', customerName:'Deepak Rawat', customerId:'c2', propertyName:'Metro Plaza', propertyId:'p3', amount:800000, status:'Confirmed', notes:'Registry done', createdAt:{ toDate:()=>new Date('2025-02-25') } },
+  ],
+  payments: [
+    { id:'pay1', customerName:'Sunita Patel', customerId:'c1', milestone:'Token Amount', amount:420000, dueDate:'2025-03-20', status:'Paid' },
+    { id:'pay2', customerName:'Sunita Patel', customerId:'c1', milestone:'30% Installment', amount:1260000, dueDate:'2025-06-30', status:'Pending' },
+    { id:'pay3', customerName:'Sunita Patel', customerId:'c1', milestone:'40% on Possession', amount:1680000, dueDate:'2025-12-01', status:'Pending' },
+    { id:'pay4', customerName:'Deepak Rawat', customerId:'c2', milestone:'Full Payment', amount:8000000, dueDate:'2025-02-25', status:'Paid' },
+  ],
+  commissions: [
+    { id:'com1', agentName:'Amit Kumar', agentId:'u1', propertyName:'Skyline Apartments', propertyId:'p5', saleValue:4200000, pct:2.5, status:'Paid', createdAt:{ toDate:()=>new Date('2025-03-25') } },
+    { id:'com2', agentName:'Sneha Verma', agentId:'u2', propertyName:'Metro Plaza', propertyId:'p3', saleValue:8000000, pct:2, status:'Pending', createdAt:{ toDate:()=>new Date('2025-02-28') } },
+  ],
+  users: [
+    { id:'u0', name:'Admin User', email:'admin@foxerp.com', role:'admin', company:'demo', createdAt:{ toDate:()=>new Date('2025-01-01') } },
+    { id:'u1', name:'Amit Kumar', email:'amit@foxerp.com', role:'agent', company:'demo', createdAt:{ toDate:()=>new Date('2025-01-05') } },
+    { id:'u2', name:'Sneha Verma', email:'sneha@foxerp.com', role:'manager', company:'demo', createdAt:{ toDate:()=>new Date('2025-01-08') } },
+  ]
+};
+
+function enterDemoMode() {
+  isDemoMode = true;
+
+  // Load all demo data into arrays
+  allProperties.length = 0; allProperties.push(...DEMO_DATA.properties);
+  allLeads.length = 0;      allLeads.push(...DEMO_DATA.leads);
+  allCustomers.length = 0;  allCustomers.push(...DEMO_DATA.customers);
+  allVisits.length = 0;     allVisits.push(...DEMO_DATA.siteVisits);
+  allBookings.length = 0;   allBookings.push(...DEMO_DATA.bookings);
+  allPayments.length = 0;   allPayments.push(...DEMO_DATA.payments);
+  allCommissions.length = 0;allCommissions.push(...DEMO_DATA.commissions);
+  allUsers.length = 0;      allUsers.push(...DEMO_DATA.users);
+
+  // Set demo user as admin
+  currentUser = { uid:'u0', name:'Admin User', email:'admin@foxerp.com', role:'admin' };
+  currentRole = 'admin';
+  currentCompany = 'demo';
+
+  // Update UI
+  document.getElementById('companyBadge').textContent = 'Demo Account 🦊';
+  document.getElementById('userName').textContent = 'Admin User';
+  document.getElementById('userRole').textContent = 'Admin';
+  document.getElementById('userAvatar').textContent = 'A';
+  document.getElementById('demoBanner').classList.add('show');
+
+  // Show admin nav items
+  document.body.classList.add('role-admin');
+  document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'flex');
+  document.querySelectorAll('.admin-only-block').forEach(el => el.style.display = 'block');
+
+  // Switch to app
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+
+  renderDashboard();
+  showToast('Demo mode active! Explore all features 🦊', 'success');
+}
+
+function exitDemo() {
+  isDemoMode = false;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('demoBanner').classList.remove('show');
+  document.body.classList.remove('role-admin');
+  allProperties.length = 0; allLeads.length = 0; allCustomers.length = 0;
+  allVisits.length = 0; allBookings.length = 0; allPayments.length = 0;
+  allCommissions.length = 0; allUsers.length = 0;
+}
+
+// Patch saveProperty, saveLead etc. to work without Firebase in demo
+const _origSaveProperty = window.saveProperty;
+function demoSave(collection, data, allArr, renderFn, modalId, resetIds) {
+  if (!isDemoMode) return false;
+  const id = data.id || collection[0] + Date.now();
+  const existing = allArr.findIndex(x => x.id === id);
+  const record = { ...data, id, createdAt: { toDate: () => new Date() } };
+  if (existing >= 0) allArr[existing] = record;
+  else allArr.unshift(record);
+  closeModal(modalId);
+  resetIds && resetForm(resetIds);
+  renderFn();
+  showToast('Saved! (Demo — not persisted)', 'success');
+  return true;
+}
+
+// Demo AI responses
+async function askAIFallback(query, context) {
+  await new Promise(r => setTimeout(r, 800)); // simulate thinking
+  removeLoadingMsg();
+  addAIMessage(generateLocalResponse(query, context.summary), 'bot');
+}
+
+// Override logout for demo
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  if (isDemoMode) { exitDemo(); return; }
+}, true);
+
+</script>
+</body>
+</html>
